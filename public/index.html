@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IRIS//LAB</title>
+<style>
+  :root { --paper:#f2efe6; --ink:#111; --yellow:#ffe14d; --pink:#ff6fa8; --cyan:#4ad8ff; --lime:#a6ee5b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font-family:"Courier New",ui-monospace,Menlo,monospace; background-image:radial-gradient(#0002 1px,transparent 1px); background-size:18px 18px; }
+  .bar { background:var(--ink); color:var(--yellow); padding:10px 20px; display:flex; justify-content:space-between; font-weight:700; letter-spacing:.12em; font-size:.8rem; }
+  h1 { font-size:clamp(2.4rem,9vw,5.2rem); line-height:.9; margin:0; text-transform:uppercase; letter-spacing:-2px; }
+  h1 span { background:var(--yellow); padding:0 .15em; border:4px solid var(--ink); box-shadow:6px 6px 0 var(--ink); display:inline-block; transform:rotate(-1.5deg); }
+  .head { max-width:1100px; margin:0 auto; padding:36px 20px 8px; }
+  .head p { margin:18px 0 0; max-width:560px; font-size:1rem; }
+  .board { max-width:1100px; margin:0 auto; padding:20px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px; }
+  @media (max-width:860px){ .board{ grid-template-columns:1fr; } }
+  .box { border:4px solid var(--ink); background:#fff; box-shadow:8px 8px 0 var(--ink); padding:20px; }
+  .box h2 { margin:0 0 14px; font-size:.8rem; letter-spacing:.18em; text-transform:uppercase; background:var(--ink); color:#fff; display:inline-block; padding:4px 10px; }
+  .f { display:grid; grid-template-columns:1fr 110px; align-items:center; gap:10px; margin-bottom:12px; border-bottom:2px dashed #0003; padding-bottom:12px; }
+  .f label { font-weight:700; text-transform:uppercase; font-size:.85rem; }
+  .f label small { display:block; font-weight:400; opacity:.6; text-transform:none; }
+  .f input { width:100%; border:3px solid var(--ink); background:var(--paper); padding:10px; font:inherit; font-size:1.1rem; font-weight:700; text-align:right; }
+  .f input:focus { outline:none; background:var(--yellow); }
+  .btns { display:flex; gap:12px; margin-top:6px; }
+  .run { flex:1; border:4px solid var(--ink); background:var(--pink); font:inherit; font-weight:900; font-size:1.1rem; text-transform:uppercase; padding:14px; cursor:pointer; box-shadow:5px 5px 0 var(--ink); }
+  .run:active { transform:translate(4px,4px); box-shadow:1px 1px 0 var(--ink); }
+  .run:disabled { opacity:.6; cursor:wait; }
+  .clr { border:4px solid var(--ink); background:#fff; font:inherit; font-weight:700; padding:14px 18px; cursor:pointer; text-transform:uppercase; }
+  .error { display:none; margin-top:14px; background:var(--ink); color:var(--yellow); padding:10px 12px; font-weight:700; }
+  #verdict { border:4px solid var(--ink); padding:14px; text-align:center; background:var(--paper); margin-bottom:16px; }
+  #verdict small { display:block; letter-spacing:.2em; font-size:.7rem; opacity:.7; }
+  #species { font-size:clamp(1.8rem,5vw,2.6rem); font-weight:900; text-transform:uppercase; }
+  #model { font-size:.8rem; opacity:.7; }
+  svg text { font-family:inherit; font-size:11px; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:.78rem; margin-top:8px; font-weight:700; }
+  .legend i { display:inline-block; width:12px; height:12px; border:2px solid var(--ink); margin-right:5px; vertical-align:-1px; }
+  .foot { max-width:1100px; margin:0 auto; padding:0 20px 48px; font-size:.78rem; opacity:.7; }
+</style>
+</head>
+<body>
+<div class="bar"><span>IRIS//LAB</span><span>SVM CLASSIFIER</span></div>
+<div class="head">
+  <h1>Name that <span>flower</span></h1>
+  <p>Punch in four measurements. The model names the species and your flower lands on the map of all 150 recorded irises.</p>
+</div>
+
+<div class="board">
+  <form id="form" class="box" novalidate>
+    <h2>Input / cm</h2>
+    <div id="fields"></div>
+    <div class="btns"><button id="submit" class="run" type="submit">Classify</button><button id="reset" class="clr" type="button">Clear</button></div>
+    <div id="error" class="error"></div>
+  </form>
+
+  <div class="box">
+    <h2>Output</h2>
+    <div id="verdict"><small>PREDICTED SPECIES</small><div id="species">--</div><div id="model"></div></div>
+    <svg id="plot" viewBox="0 0 420 320" width="100%"></svg>
+    <div class="legend" id="legend"></div>
+  </div>
+</div>
+<div class="foot">Plot: petal length (x) vs petal width (y) for the 150 flowers in the original dataset. Your input appears as a black star.</div>
+
+<script>
+const DATA = {"names":["setosa","versicolor","virginica"],"pts":[[1.4,0.2,0],[1.4,0.2,0],[1.3,0.2,0],[1.5,0.2,0],[1.4,0.2,0],[1.7,0.4,0],[1.4,0.3,0],[1.5,0.2,0],[1.4,0.2,0],[1.5,0.1,0],[1.5,0.2,0],[1.6,0.2,0],[1.4,0.1,0],[1.1,0.1,0],[1.2,0.2,0],[1.5,0.4,0],[1.3,0.4,0],[1.4,0.3,0],[1.7,0.3,0],[1.5,0.3,0],[1.7,0.2,0],[1.5,0.4,0],[1.0,0.2,0],[1.7,0.5,0],[1.9,0.2,0],[1.6,0.2,0],[1.6,0.4,0],[1.5,0.2,0],[1.4,0.2,0],[1.6,0.2,0],[1.6,0.2,0],[1.5,0.4,0],[1.5,0.1,0],[1.4,0.2,0],[1.5,0.2,0],[1.2,0.2,0],[1.3,0.2,0],[1.4,0.1,0],[1.3,0.2,0],[1.5,0.2,0],[1.3,0.3,0],[1.3,0.3,0],[1.3,0.2,0],[1.6,0.6,0],[1.9,0.4,0],[1.4,0.3,0],[1.6,0.2,0],[1.4,0.2,0],[1.5,0.2,0],[1.4,0.2,0],[4.7,1.4,1],[4.5,1.5,1],[4.9,1.5,1],[4.0,1.3,1],[4.6,1.5,1],[4.5,1.3,1],[4.7,1.6,1],[3.3,1.0,1],[4.6,1.3,1],[3.9,1.4,1],[3.5,1.0,1],[4.2,1.5,1],[4.0,1.0,1],[4.7,1.4,1],[3.6,1.3,1],[4.4,1.4,1],[4.5,1.5,1],[4.1,1.0,1],[4.5,1.5,1],[3.9,1.1,1],[4.8,1.8,1],[4.0,1.3,1],[4.9,1.5,1],[4.7,1.2,1],[4.3,1.3,1],[4.4,1.4,1],[4.8,1.4,1],[5.0,1.7,1],[4.5,1.5,1],[3.5,1.0,1],[3.8,1.1,1],[3.7,1.0,1],[3.9,1.2,1],[5.1,1.6,1],[4.5,1.5,1],[4.5,1.6,1],[4.7,1.5,1],[4.4,1.3,1],[4.1,1.3,1],[4.0,1.3,1],[4.4,1.2,1],[4.6,1.4,1],[4.0,1.2,1],[3.3,1.0,1],[4.2,1.3,1],[4.2,1.2,1],[4.2,1.3,1],[4.3,1.3,1],[3.0,1.1,1],[4.1,1.3,1],[6.0,2.5,2],[5.1,1.9,2],[5.9,2.1,2],[5.6,1.8,2],[5.8,2.2,2],[6.6,2.1,2],[4.5,1.7,2],[6.3,1.8,2],[5.8,1.8,2],[6.1,2.5,2],[5.1,2.0,2],[5.3,1.9,2],[5.5,2.1,2],[5.0,2.0,2],[5.1,2.4,2],[5.3,2.3,2],[5.5,1.8,2],[6.7,2.2,2],[6.9,2.3,2],[5.0,1.5,2],[5.7,2.3,2],[4.9,2.0,2],[6.7,2.0,2],[4.9,1.8,2],[5.7,2.1,2],[6.0,1.8,2],[4.8,1.8,2],[4.9,1.8,2],[5.6,2.1,2],[5.8,1.6,2],[6.1,1.9,2],[6.4,2.0,2],[5.6,2.2,2],[5.1,1.5,2],[5.6,1.4,2],[6.1,2.3,2],[5.6,2.4,2],[5.5,1.8,2],[4.8,1.8,2],[5.4,2.1,2],[5.6,2.4,2],[5.1,2.3,2],[5.1,1.9,2],[5.9,2.3,2],[5.7,2.5,2],[5.2,2.3,2],[5.0,1.9,2],[5.2,2.0,2],[5.4,2.3,2],[5.1,1.8,2]]};
+const FIELDS = [
+  {k:"sepal_length", name:"Sepal length", lo:4.3, hi:7.9},
+  {k:"sepal_width",  name:"Sepal width",  lo:2.0, hi:4.4},
+  {k:"petal_length", name:"Petal length", lo:1.0, hi:6.9},
+  {k:"petal_width",  name:"Petal width",  lo:0.1, hi:2.5},
+];
+const COL = {setosa:"#4ad8ff", versicolor:"#a6ee5b", virginica:"#ff6fa8"};
+const X = [0.8,7.1], Y = [0,2.7], W = 420, H = 320, P = {l:42,r:12,t:12,b:36};
+const sx = v => P.l + (v-X[0])/(X[1]-X[0])*(W-P.l-P.r);
+const sy = v => H-P.b - (v-Y[0])/(Y[1]-Y[0])*(H-P.t-P.b);
+const $ = id => document.getElementById(id);
+const showError = m => { $("error").textContent = "ERROR: " + m; $("error").style.display = "block"; };
+
+FIELDS.forEach(f => {
+  const d = document.createElement("div"); d.className = "f";
+  d.innerHTML = '<label for="'+f.k+'">'+f.name+'<small>'+f.lo+' to '+f.hi+' cm</small></label><input id="'+f.k+'" type="number" step="any" min="'+f.lo+'" max="'+f.hi+'" placeholder="0.0">';
+  $("fields").appendChild(d);
+});
+$("legend").innerHTML = DATA.names.map(n => '<span><i style="background:'+COL[n]+'"></i>'+n+'</span>').join("");
+
+function draw(point) {
+  let s = '<rect x="'+P.l+'" y="'+P.t+'" width="'+(W-P.l-P.r)+'" height="'+(H-P.t-P.b)+'" fill="#fff" stroke="#111" stroke-width="3"/>';
+  for (let x=1;x<=7;x++) s += '<line x1="'+sx(x)+'" x2="'+sx(x)+'" y1="'+P.t+'" y2="'+(H-P.b)+'" stroke="#0002"/><text x="'+sx(x)+'" y="'+(H-P.b+16)+'" text-anchor="middle">'+x+'</text>';
+  for (let y=0;y<=2.5;y+=0.5) s += '<line y1="'+sy(y)+'" y2="'+sy(y)+'" x1="'+P.l+'" x2="'+(W-P.r)+'" stroke="#0002"/><text x="'+(P.l-6)+'" y="'+(sy(y)+4)+'" text-anchor="end">'+y.toFixed(1)+'</text>';
+  DATA.pts.forEach(p => { s += '<circle cx="'+sx(p[0])+'" cy="'+sy(p[1])+'" r="5" fill="'+COL[DATA.names[p[2]]]+'" stroke="#111" stroke-width="1.5" opacity=".85"/>'; });
+  s += '<text x="'+((P.l+W-P.r)/2)+'" y="'+(H-4)+'" text-anchor="middle" font-weight="700">PETAL LENGTH</text>';
+  s += '<text transform="translate(11 '+((P.t+H-P.b)/2)+') rotate(-90)" text-anchor="middle" font-weight="700">PETAL WIDTH</text>';
+  if (point) {
+    const cx = sx(point.x), cy = sy(point.y);
+    s += '<path d="M'+cx+' '+(cy-13)+' L'+(cx+4)+' '+(cy-4)+' L'+(cx+13)+' '+(cy-4)+' L'+(cx+6)+' '+(cy+3)+' L'+(cx+9)+' '+(cy+13)+' L'+cx+' '+(cy+7)+' L'+(cx-9)+' '+(cy+13)+' L'+(cx-6)+' '+(cy+3)+' L'+(cx-13)+' '+(cy-4)+' L'+(cx-4)+' '+(cy-4)+' Z" fill="#ffe14d" stroke="#111" stroke-width="2.5"/>';
+  }
+  $("plot").innerHTML = s;
+}
+draw(null);
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault(); $("error").style.display = "none";
+  const body = {};
+  for (const f of FIELDS) {
+    const v = $(f.k).value.trim();
+    if (v === "" || !isFinite(Number(v))) return showError("enter a valid number for " + f.name + ".");
+    const n = Number(v);
+    if (n < f.lo || n > f.hi) return showError(f.name + " must be between " + f.lo + " and " + f.hi + " cm.");
+    body[f.k] = n;
+  }
+  $("submit").disabled = true; $("submit").textContent = "Running...";
+  try {
+    const res = await fetch("/api/predict", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+    if (!res.ok) throw new Error(res.status === 422 ? "measurements outside the accepted range." : "the classification service returned an error.");
+    const d = await res.json();
+    $("species").textContent = d.species; $("model").textContent = "MODEL: " + d.model;
+    $("verdict").style.background = COL[d.species] || "#ffe14d";
+    draw({x:body.petal_length, y:body.petal_width});
+  } catch (err) { showError(err.message || "could not reach the classification service."); }
+  finally { $("submit").disabled = false; $("submit").textContent = "Classify"; }
+});
+
+$("reset").addEventListener("click", () => {
+  $("form").reset(); $("species").textContent = "--"; $("model").textContent = "";
+  $("verdict").style.background = ""; $("error").style.display = "none"; draw(null);
+});
+</script>
+</body>
+</html>
